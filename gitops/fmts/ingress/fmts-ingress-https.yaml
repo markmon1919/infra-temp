@@ -1,0 +1,39 @@
+---
+# Source: fmts/templates/deployment-fmts.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: "fmts-ingress-https"
+  namespace: fmts
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: fmts-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - "fmts.172.16.0.2.nip.io"
+        - "fmts.picto-dev.site"
+      secretName: picto-dev-tls
+  rules:
+    - host: "fmts.172.16.0.2.nip.io"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: fmts
+                port:
+                  number: 80
+    - host: "fmts.picto-dev.site"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: fmts
+                port:
+                  number: 80

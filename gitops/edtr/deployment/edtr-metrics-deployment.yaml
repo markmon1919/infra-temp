@@ -1,0 +1,64 @@
+---
+# Source: edtr/templates/deployment-metrics.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: "edtr-metrics-deployment"
+  namespace: edtr
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app:  "edtr-metrics"
+  template:
+    metadata:
+      labels:
+        app:  "edtr-metrics"
+    spec:
+      imagePullSecrets:
+        - name: "registry-auth"
+      containers:
+        - name: edtr-metrics
+          image: localhost:5001/edtr-metrics:dev-amd64
+          imagePullPolicy: Always
+          command: [ "uvicorn" ]
+          args:
+            - "metrics:app"
+            - "--host"
+            - "0.0.0.0"
+            - "--port"
+            - "9091"
+            - "--no-access-log"
+          ports:
+            - containerPort: 9091
+          envFrom:
+            - secretRef:
+                name: "edtr-secret"
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 9091
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 9091
+            initialDelaySeconds: 10
+            periodSeconds: 20
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: "edtr-metrics"
+                topologyKey: kubernetes.io/hostname

@@ -1,0 +1,14 @@
+---
+# Source: hris/templates/deployment-hris.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: hris
+  namespace: hris
+spec:
+  selector:
+    app: hris
+  ports:
+    - port: 80
+      targetPort: 80
+  type: ClusterIP

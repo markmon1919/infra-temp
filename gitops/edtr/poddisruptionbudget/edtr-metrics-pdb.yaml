@@ -1,0 +1,12 @@
+---
+# Source: edtr/templates/deployment-metrics.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: "edtr-metrics-pdb"
+  namespace: edtr
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: "edtr-metrics"

@@ -1,0 +1,70 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ printf "%s-s3-init" .Values.minio.container_name | quote }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/hook: post-install, post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: {{ printf "%s-s3-init" .Values.minio.container_name }}
+          image: {{ printf "%s:%s" .Values.minio.image.repository .Values.minio.image.tag }}
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: {{ printf "%s-secret" .Release.Namespace | quote }}
+          command: [ "/bin/sh", "-c" ]
+          args:
+            - |
+              set -e
+
+              echo "🔍 AWS_ENDPOINT=${AWS_ENDPOINT}"
+
+              echo "⏳ Waiting for MinIO (max 60 attempts)..."
+              for i in $(seq 1 60); do
+                if mc alias set tmp \
+                  "${AWS_ENDPOINT}" \
+                  "${AWS_ACCESS_KEY_ID}" \
+                  "${AWS_SECRET_ACCESS_KEY}" \
+                  --api S3v4 \
+                  --path on; then
+                  echo "✅ MinIO reachable"
+                  break
+                fi
+                echo "⏳ Attempt $i/60 failed, retrying..."
+                sleep 5
+              done
+
+              if ! mc ls tmp >/dev/null 2>&1; then
+                echo "❌ MinIO is not reachable after retries"
+                exit 1
+              fi
+
+              echo "🔍 AWS_URL=${AWS_URL}"
+
+              mc alias set s3 \
+                "${AWS_ENDPOINT}" \
+                "${AWS_ACCESS_KEY_ID}" \
+                "${AWS_SECRET_ACCESS_KEY}" \
+                --api S3v4 \
+                --path on
+
+              bucket_sfx="${AWS_BUCKET#${GIT_REPO}}"
+              echo "🔍 bucket_sfx=${bucket_sfx}"
+
+              IFS=','
+              for app_name in $APPS; do
+                bucket="s3/${app_name}${bucket_sfx}"
+                mc mb --ignore-existing "$bucket"
+                mc version enable "$bucket"
+                mc anonymous set private "$bucket"
+                mc anonymous set download "$bucket"
+                echo "🎉 Bucket $bucket ready"
+              done
+              

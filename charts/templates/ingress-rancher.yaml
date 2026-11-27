@@ -1,0 +1,78 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ printf "%s-ingress-http" .Values.rancher.container_name | quote }}
+  namespace: cattle-system
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: |
+      picto-infra-redirect@kubernetescrd,
+      picto-infra-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    {{- if .Values.global.use_nipio }}
+    - host: {{ printf "%s.%s.nip.io" .Values.rancher.container_name .Values.global.host_ip | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Values.rancher.container_name }}
+                port:
+                  number: 80
+    {{- end }}
+    - host: {{ printf "%s.%s" .Values.rancher.container_name .Values.global.domain | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Values.rancher.container_name }}
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ printf "%s-ingress-https" .Values.rancher.container_name | quote }}
+  namespace: cattle-system
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure 
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: picto-infra-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        {{- if .Values.global.use_nipio }}
+        - {{ printf "%s.%s.nip.io" .Values.rancher.container_name .Values.global.host_ip | quote }}
+        {{- end }}
+        - {{ printf "%s.%s" .Values.rancher.container_name .Values.global.domain | quote }}
+      secretName: {{ .Values.secret.tls.name }}
+  rules:
+    {{- if .Values.global.use_nipio }}
+    - host: {{ printf "%s.%s.nip.io" .Values.rancher.container_name .Values.global.host_ip | quote }}
+      http:
+        paths:
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: {{ .Values.rancher.container_name }}
+              port:
+                number: 80
+    {{- end }}
+    - host: {{ printf "%s.%s" .Values.rancher.container_name .Values.global.domain | quote }}
+      http:
+        paths:
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: {{ .Values.rancher.container_name }}
+              port:
+                number: 80
+                

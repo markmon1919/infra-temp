@@ -1,0 +1,60 @@
+---
+# Source: picto-infra/templates/ingress-minio.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: "minio-api-ingress"
+  namespace: picto-infra
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web, websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - "s3-api.172.16.0.2.nip.io"
+        - "*.s3-api.172.16.0.2.nip.io"
+        - "s3-api.picto-dev.site"
+        - "*.s3-api.picto-dev.site"
+      secretName: picto-dev-tls
+  rules:
+    - host: "s3-api.172.16.0.2.nip.io"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: minio
+                port:
+                  number: 9000
+    - host: "*.s3-api.172.16.0.2.nip.io"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: minio
+                port:
+                  number: 9000
+    - host: "s3-api.picto-dev.site"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: minio
+                port:
+                  number: 9000
+    - host: "*.s3-api.picto-dev.site"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: minio
+                port:
+                  number: 9000

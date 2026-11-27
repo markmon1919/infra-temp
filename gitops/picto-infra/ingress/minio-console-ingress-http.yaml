@@ -1,0 +1,35 @@
+---
+# Source: picto-infra/templates/ingress-minio.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: "minio-console-ingress-http"
+  namespace: picto-infra
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: |
+      picto-infra-redirect@kubernetescrd,
+      picto-infra-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: "s3.172.16.0.2.nip.io"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: "minio-console"
+                port:
+                  number: 9001
+    - host: "s3.picto-dev.site"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: "minio-console"
+                port:
+                  number: 9001

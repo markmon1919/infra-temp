@@ -1,0 +1,19 @@
+# hadolint ignore=DL3029
+ARG MYSQL_EXPORTER_VER
+# -------------------------------------------------------
+# 🧠 Base image
+# -------------------------------------------------------
+FROM prom/mysqld-exporter:${MYSQL_EXPORTER_VER}
+
+ARG MYSQL_EXPORTER_VER
+ENV MYSQL_EXPORTER_VER=${MYSQL_EXPORTER_VER}
+
+COPY --chmod=755 ./mysql-exporter/entrypoint.sh /
+
+# Optional exporter flags
+ENV MYSQLD_EXPORTER_ARGS="\
+  --collect.global_status \
+  --collect.info_schema.innodb_metrics \
+  --collect.auto_increment.columns"
+
+ENTRYPOINT [ "/entrypoint.sh" ]

@@ -1,0 +1,61 @@
+---
+# Source: dcms/templates/deployment-paperless-ngx.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: "paperless-ngx-deployment"
+  namespace: dcms
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: "paperless-ngx"
+  template:
+    metadata:
+      labels:
+        app: "paperless-ngx"
+    spec:
+      imagePullSecrets:
+        - name: "registry-auth"
+      containers:
+        - name: paperless-ngx
+          image: localhost:5001/paperlessngx:dev-amd64
+          imagePullPolicy: Always
+          command:
+            - "gunicorn"
+            - "-b"
+            - "0.0.0.0:8000"
+            - "paperless.wsgi:application"
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - secretRef:
+                name: "dcms-secret"
+          # resources:
+          #   requests:
+          #     cpu: 200m
+          #     memory: 256Mi
+          #   limits:
+          #     cpu: 1000m
+          #     memory: 512Mi
+          # readinessProbe:
+          #   httpGet:
+          #     path: /
+          #     port: 8000
+          #   initialDelaySeconds: 5
+          #   periodSeconds: 10
+          # livenessProbe:
+          #   httpGet:
+          #     path: /
+          #     port: 8000
+          #   initialDelaySeconds: 10
+          #   periodSeconds: 20
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: "paperless-ngx"
+                topologyKey: kubernetes.io/hostname

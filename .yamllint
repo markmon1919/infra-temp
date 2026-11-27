@@ -1,0 +1,18 @@
+extends: default
+rules:
+  line-length:
+    max: 120
+    level: warning
+  trailing-spaces:
+    level: warning
+  indentation:
+    spaces: 2
+    level: warning
+  brackets:
+    max-spaces-inside: 0
+    level: warning
+  colons:
+    max-spaces-after: 1
+    level: warning
+  document-start: disable
+  truthy: disable

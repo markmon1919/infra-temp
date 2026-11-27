@@ -1,0 +1,28 @@
+---
+# Source: dcms/templates/deployment-paperless-ngx.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: "paperless-ngx-worker-deployment"
+  namespace: dcms
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: paperless-ngx
+  template:
+    metadata:
+      labels:
+        app: paperless-ngx
+    spec:
+      containers:
+        - name: paperless-ngx
+          image: localhost:5001/paperlessngx:dev-amd64
+          imagePullPolicy: Always
+          command:
+            - "bash"
+            - "-lc"
+            - "paperless-consumer"
+          envFrom:
+            - secretRef:
+                name: "dcms-secret"

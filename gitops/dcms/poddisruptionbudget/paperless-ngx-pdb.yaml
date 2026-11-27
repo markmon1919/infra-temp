@@ -1,0 +1,12 @@
+---
+# Source: dcms/templates/deployment-paperless-ngx.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: "paperless-ngx-pdb"
+  namespace: dcms
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: "paperless-ngx"

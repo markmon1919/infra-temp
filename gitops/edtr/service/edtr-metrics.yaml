@@ -1,0 +1,14 @@
+---
+# Source: edtr/templates/deployment-metrics.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: edtr-metrics
+  namespace: edtr
+spec:
+  selector:
+    app: edtr-metrics
+  ports:
+    - port: 80
+      targetPort: 9091
+  type: ClusterIP

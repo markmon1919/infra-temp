@@ -1,0 +1,35 @@
+---
+# Source: picto-infra/templates/ingress-rancher.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: "rancher-ingress-http"
+  namespace: cattle-system
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: |
+      picto-infra-redirect@kubernetescrd,
+      picto-infra-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: "rancher.172.16.0.2.nip.io"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: rancher
+                port:
+                  number: 80
+    - host: "rancher.picto-dev.site"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: rancher
+                port:
+                  number: 80

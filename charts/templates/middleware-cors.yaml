@@ -1,0 +1,51 @@
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: cors
+  namespace: {{ .Release.Namespace }}
+spec:
+  headers:
+    accessControlAllowOriginList:
+      {{- if .Values.global.use_nipio }}
+      - {{ printf "https://s3.%s.nip.io" .Values.global.host_ip | quote }}
+      - {{ printf "https://%s.%s.nip.io" .Values.ca_server.container_name .Values.global.host_ip | quote }}
+      - {{ printf "https://%s.%s.nip.io" .Values.registry.container_name .Values.global.host_ip | quote }}
+      - {{ printf "https://%s.%s.nip.io" .Values.prometheus.container_name .Values.global.host_ip | quote }}
+      - {{ printf "https://%s.%s.nip.io" .Values.grafana.container_name .Values.global.host_ip | quote }}
+      - {{ printf "https://%s.%s.nip.io" .Values.rancher.container_name .Values.global.host_ip | quote }}
+      - {{ printf "https://%s.%s.nip.io" .Values.argo_cd.container_name .Values.global.host_ip | quote }}
+      - {{ printf "https://%s.%s.nip.io" .Values.elasticsearch.container_name .Values.global.host_ip | quote }}
+      - {{ printf "https://%s.%s.nip.io" .Values.fluent_bit.container_name .Values.global.host_ip | quote }}
+      - {{ printf "https://%s.%s.nip.io" .Values.kibana.container_name .Values.global.host_ip | quote }}
+      {{- end }}
+      - {{ printf "https://s3.%s" .Values.global.domain | quote }}
+      - {{ printf "https://%s.%s" .Values.ca_server.container_name .Values.global.domain | quote }}
+      - {{ printf "https://%s.%s" .Values.registry.container_name .Values.global.domain | quote }}
+      - {{ printf "https://%s.%s" .Values.prometheus.container_name .Values.global.domain | quote }}
+      - {{ printf "https://%s.%s" .Values.grafana.container_name .Values.global.domain | quote }}
+      - {{ printf "https://%s.%s" .Values.rancher.container_name .Values.global.domain | quote }}
+      - {{ printf "https://%s.%s" .Values.argo_cd.container_name .Values.global.domain | quote }}
+      - {{ printf "https://%s.%s" .Values.elasticsearch.container_name .Values.global.domain | quote }}
+      - {{ printf "https://%s.%s" .Values.fluent_bit.container_name .Values.global.host_ip | quote }}
+      - {{ printf "https://%s.%s" .Values.kibana.container_name .Values.global.domain | quote }}
+    accessControlAllowMethods:
+      - GET
+      - POST
+      - PUT
+      - PATCH
+      - DELETE
+      - OPTIONS
+    accessControlAllowHeaders:
+      - "*"
+    accessControlAllowCredentials: true
+---
+# apiVersion: traefik.containo.us/v1alpha1
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ printf "%s-middleware" .Values.elasticsearch.container_name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  stripPrefix:
+    prefixes:
+      - "/" 

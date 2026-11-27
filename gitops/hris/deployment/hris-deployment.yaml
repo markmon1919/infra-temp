@@ -1,0 +1,60 @@
+---
+# Source: hris/templates/deployment-hris.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: "hris-deployment"
+  namespace: hris
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: "hris"
+  template:
+    metadata:
+      labels:
+        app: "hris"
+    spec:
+      imagePullSecrets:
+        - name: "registry-auth"
+      containers:
+        - name: hris
+          image: localhost:5001/hris:dev-amd64
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+          envFrom:
+            - secretRef:
+                name: "hris-secret"
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: 2000m
+              memory: 2Gi
+          # readinessProbe:
+          #   httpGet:
+          #     path: /
+          #     port: 80
+          #   initialDelaySeconds: 5
+          #   timeoutSeconds: 2
+          #   periodSeconds: 5
+          #   failureThreshold: 3
+          # livenessProbe:
+          #   httpGet:
+          #     path: /
+          #     port: 80
+          #   initialDelaySeconds: 30
+          #   timeoutSeconds: 3
+          #   periodSeconds: 10
+          #   failureThreshold: 3
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: "hris"
+                topologyKey: kubernetes.io/hostname

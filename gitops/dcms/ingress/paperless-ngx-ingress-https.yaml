@@ -1,0 +1,39 @@
+---
+# Source: dcms/templates/deployment-paperless-ngx.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: "paperless-ngx-ingress-https"
+  namespace: dcms
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: dcms-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - "paperless-ngx.172.16.0.2.nip.io"
+        - "paperless-ngx.picto-dev.site"
+      secretName: picto-dev-tls
+  rules:
+    - host: "paperless-ngx.172.16.0.2.nip.io"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: paperless-ngx
+                port:
+                  number: 80
+    - host: "paperless-ngx.picto-dev.site"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: paperless-ngx
+                port:
+                  number: 80

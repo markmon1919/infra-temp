@@ -1,0 +1,39 @@
+---
+# Source: edtr/templates/deployment-edtr.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: "edtr-ingress-https"
+  namespace: edtr
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: edtr-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - "edtr.172.16.0.2.nip.io"
+        - "edtr.picto-dev.site"
+      secretName: picto-dev-tls
+  rules:
+    - host: "edtr.172.16.0.2.nip.io"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: edtr
+                port:
+                  number: 80
+    - host: "edtr.picto-dev.site"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: edtr
+                port:
+                  number: 80

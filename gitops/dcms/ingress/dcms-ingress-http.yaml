@@ -1,0 +1,35 @@
+---
+# Source: dcms/templates/deployment-dcms.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: "dcms-ingress-http"
+  namespace: dcms
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: |
+      dcms-redirect@kubernetescrd,
+      dcms-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: "dcms.172.16.0.2.nip.io"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dcms
+                port:
+                  number: 80
+    - host: "dcms.picto-dev.site"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dcms
+                port:
+                  number: 80

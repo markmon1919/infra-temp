@@ -1,0 +1,35 @@
+---
+# Source: edtr/templates/deployment-edtr.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: "edtr-ingress-http"
+  namespace: edtr
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: |
+      edtr-redirect@kubernetescrd,
+      edtr-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: "edtr.172.16.0.2.nip.io"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: edtr
+                port:
+                  number: 80
+    - host: "edtr.picto-dev.site"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: edtr
+                port:
+                  number: 80

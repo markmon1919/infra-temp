@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: picto-infra
+
+commonLabels:
+  app.kubernetes.io/managed-by: argocd
+  app.kubernetes.io/name: picto-infra
+
+resources:
+  - deployment
+  - horizontalpodautoscaler
+  - ingress
+  - job
+  - middleware
+  - persistentvolumeclaim
+  - poddisruptionbudget
+  - secret
+  - service

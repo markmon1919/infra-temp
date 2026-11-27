@@ -1,0 +1,140 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ printf "%s-api-ingress" .Values.minio.container_name | quote }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web, websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        {{- if .Values.global.use_nipio }}
+        - {{ printf "s3-api.%s.nip.io" .Values.global.host_ip | quote }}
+        - {{ printf "*.s3-api.%s.nip.io" .Values.global.host_ip | quote }}
+        {{- end }}
+        - {{ printf "s3-api.%s" .Values.global.domain | quote }}
+        - {{ printf "*.s3-api.%s" .Values.global.domain | quote }}
+      secretName: {{ .Values.secret.tls.name }}
+  rules:
+    {{- if .Values.global.use_nipio }}
+    - host: {{ printf "s3-api.%s.nip.io" .Values.global.host_ip | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Values.minio.container_name }}
+                port:
+                  number: 9000
+    - host: {{ printf "*.s3-api.%s.nip.io" .Values.global.host_ip | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Values.minio.container_name }}
+                port:
+                  number: 9000
+    {{- end }}
+    - host: {{ printf "s3-api.%s" .Values.global.domain | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Values.minio.container_name }}
+                port:
+                  number: 9000
+    - host: {{ printf "*.s3-api.%s" .Values.global.domain | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Values.minio.container_name }}
+                port:
+                  number: 9000
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ printf "%s-console-ingress-http" .Values.minio.container_name | quote }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: |
+      {{ .Release.Namespace }}-redirect@kubernetescrd,
+      {{ .Release.Namespace }}-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    {{- if .Values.global.use_nipio }}
+    - host: {{ printf "s3.%s.nip.io" .Values.global.host_ip | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ printf "%s-console" .Values.minio.container_name | quote}}
+                port:
+                  number: 9001
+    {{- end }}
+    - host: {{ printf "s3.%s" .Values.global.domain | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ printf "%s-console" .Values.minio.container_name | quote}}
+                port:
+                  number: 9001
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ printf "%s-console-ingress-https" .Values.minio.container_name | quote }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: {{ .Release.Namespace }}-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        {{- if .Values.global.use_nipio }}
+        - {{ printf "s3.%s.nip.io" .Values.global.host_ip | quote }}
+        {{- end }}
+        - {{ printf "s3.%s" .Values.global.domain | quote }}
+      secretName: {{ .Values.secret.tls.name }}
+  rules:
+    {{- if .Values.global.use_nipio }}
+    - host: {{ printf "s3.%s.nip.io" .Values.global.host_ip | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ printf "%s-console" .Values.minio.container_name | quote}}
+                port:
+                  number: 9001
+    {{- end }}
+    - host: {{ printf "s3.%s" .Values.global.domain | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ printf "%s-console" .Values.minio.container_name | quote}}
+                port:
+                  number: 9001

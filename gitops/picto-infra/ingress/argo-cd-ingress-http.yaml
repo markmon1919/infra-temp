@@ -1,0 +1,35 @@
+---
+# Source: picto-infra/templates/ingress-argo-cd.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: "argo-cd-ingress-http"
+  namespace: picto-infra
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: |
+      picto-infra-redirect@kubernetescrd,
+      picto-infra-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: "argo-cd.172.16.0.2.nip.io"
+      http:
+        paths:
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: argocd-server
+              port:
+                number: 80
+    - host: "argo-cd.picto-dev.site"
+      http:
+        paths:
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: argocd-server
+              port:
+                number: 80

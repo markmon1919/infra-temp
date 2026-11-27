@@ -1,0 +1,18 @@
+*.env*
+*.pem*
+*.pem
+
+# generated files
+registry/config.yml
+grafana/provisioning/datasources/data-metrics.yaml
+prometheus/config/prometheus.yaml
+charts/*.yaml
+**/secret/*.yaml
+
+# persistent-volume-claims
+registry/data
+mysql/backup
+prometheus/data
+omada/data/
+omada/logs/
+omada/work/

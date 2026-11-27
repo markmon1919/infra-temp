@@ -1,0 +1,60 @@
+---
+# Source: dcms/templates/deployment-dcms.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: "dcms-deployment"
+  namespace: dcms
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: "dcms"
+  template:
+    metadata:
+      labels:
+        app: "dcms"
+    spec:
+      imagePullSecrets:
+        - name: "registry-auth"
+      containers:
+        - name: dcms
+          image: localhost:5001/dcms:dev-amd64
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+          envFrom:
+            - secretRef:
+                name: "dcms-secret"
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: 2000m
+              memory: 2Gi
+          # readinessProbe:
+          #   httpGet:
+          #     path: /
+          #     port: 80
+          #   initialDelaySeconds: 5
+          #   timeoutSeconds: 2
+          #   periodSeconds: 5
+          #   failureThreshold: 3
+          # livenessProbe:
+          #   httpGet:
+          #     path: /
+          #     port: 80
+          #   initialDelaySeconds: 30
+          #   timeoutSeconds: 3
+          #   periodSeconds: 10
+          #   failureThreshold: 3
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: "dcms"
+                topologyKey: kubernetes.io/hostname

@@ -1,0 +1,60 @@
+---
+# Source: picto-infra/templates/deployment-prometheus.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: "prometheus-deployment"
+  namespace: picto-infra
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app:  "prometheus"
+  template:
+    metadata:
+      labels:
+        app:  "prometheus"
+    spec:
+      imagePullSecrets:
+        - name: "registry-auth"
+      containers:
+        - name: prometheus
+          image: localhost:5001/prometheus:dev-amd64
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 9090
+          envFrom:
+            - secretRef:
+                name: "picto-infra-secret"
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 9090
+            initialDelaySeconds: 5
+            timeoutSeconds: 2
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 9090
+            initialDelaySeconds: 30
+            timeoutSeconds: 3
+            periodSeconds: 10
+            failureThreshold: 3
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: "prometheus"
+                topologyKey: kubernetes.io/hostname

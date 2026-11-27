@@ -1,0 +1,378 @@
+name: ${GIT_REPO}
+
+services:
+  # 🐳 Container Registry (local CR store)
+  registry-store:
+    profiles: [ "container-registry" ]
+    build:
+      context: .
+      dockerfile: Dockerfile.${CONTAINER_REGISTRY_NAME}
+      args:
+        CONTAINER_REGISTRY_NAME: ${CONTAINER_REGISTRY_NAME}
+        CONTAINER_REGISTRY_PVC: ${CONTAINER_REGISTRY_PVC}
+        CONTAINER_REGISTRY_DELETE_ENABLED: ${CONTAINER_REGISTRY_DELETE_ENABLED}
+        CONTAINER_REGISTRY_PORT: ${CONTAINER_REGISTRY_PORT}
+        PROMETHEUS_PORT: ${PROMETHEUS_PORT}
+    x-bake:
+      cache-from:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/${CONTAINER_REGISTRY_NAME}:cache
+      cache-to:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/${CONTAINER_REGISTRY_NAME}:cache,mode=max
+    image: localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/${CONTAINER_REGISTRY_NAME}:${TAG}-${ARCH}
+    container_name: ${CONTAINER_REGISTRY_NAME}
+    env_file:
+      - ${ENV_FILE}
+    ports:
+      - ${CONTAINER_REGISTRY_LOCAL_PORT}:${CONTAINER_REGISTRY_PORT}
+    volumes:
+      - ./registry-store:/var/lib/registry # bind mount ovverride
+      - registry-data:${CONTAINER_REGISTRY_PVC}
+    networks:
+      - docker-network
+    restart: always
+
+  # 🛜 Omada Controller (network mgmt)
+  omada:
+    profiles: [ "infra" ]
+    build:
+      context: .
+      dockerfile_inline: |
+        ARG OMADA_VER
+        FROM mbentley/omada-controller:${OMADA_VER}
+        ARG OMADA_VER
+        ENV OMADA_VER=${OMADA_VER}
+        ARG TIMEZONE
+        ENV TZ=${TIMEZONE}
+        ARG CERTS_PATH
+        ENV CERTS_PATH=${CERTS_PATH}
+        # Use root since 'omada' user may not exist at build time
+        USER root
+        RUN mkdir -p ${CERTS_PATH} && chmod 755 ${CERTS_PATH}
+        COPY .${CERTS_PATH}/${DOMAIN_NAME}-cert.pem ${CERTS_PATH}/${DOMAIN_NAME}-cert.pem
+        COPY .${CERTS_PATH}/${DOMAIN_NAME}-key.pem ${CERTS_PATH}/${DOMAIN_NAME}-key.pem
+        RUN cat ${CERTS_PATH}/${DOMAIN_NAME}-cert.pem ${CERTS_PATH}/${DOMAIN_NAME}-key.pem > ${CERTS_PATH}/omada.pem \
+            && chmod 644 ${CERTS_PATH}/omada.pem ${CERTS_PATH}/${DOMAIN_NAME}-*.pem
+        # Don't switch to 'omada' here (user is created at runtime)
+      args:
+        OMADA_VER: ${OMADA_VER}
+        TIMEZONE: ${TIMEZONE}
+        CERTS_PATH: ${CERTS_PATH}
+    x-bake:
+      cache-from:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/omada:cache
+      cache-to:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/omada:cache,mode=max
+    image: localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/omada:${TAG}-${ARCH}
+    container_name: omada
+    env_file:
+      - ${ENV_FILE}
+    # these mounts are optional unless you need runtime replacement
+    volumes:
+      - .${CERTS_PATH}/${DOMAIN_NAME}-cert.pem:${CERTS_PATH}/${DOMAIN_NAME}-cert.pem:ro
+      - .${CERTS_PATH}/${DOMAIN_NAME}-key.pem:${CERTS_PATH}/${DOMAIN_NAME}-key.pem:ro
+      - ./${OMADA_DATA_PVC}:/opt/tplink/EAPController/data
+      - ./${OMADA_LOGS_PVC}:/opt/tplink/EAPController/logs
+      - ./${OMADA_WORK_PVC}:/opt/tplink/EAPController/work
+    ports:
+      - "${OMADA_HTTP_PORT}:${OMADA_HTTP_PORT}"
+      - "${OMADA_MGMT_PORT}:${OMADA_MGMT_PORT}"
+      - "${OMADA_CAPTIVE_PORT}:${OMADA_CAPTIVE_PORT}"
+      - "${OMADA_MONGODB_PORT}:${OMADA_MONGODB_PORT}"
+      - "19810:19810/udp"
+      - "27001:27001/udp" # Omada app discovery
+      - "27002:27002"
+      - "29810:29810/udp" # Device discovery
+      - "29811-29817:29811-29817" # Device management, adoption, and monitoring
+    networks:
+      - docker-network
+    restart: unless-stopped
+  
+  # 🐬 MySQL
+  mysql:
+    profiles: [ "infra" ]
+    build:
+      context: .
+      dockerfile: Dockerfile.mysql
+      args:
+        MYSQL_VER: ${MYSQL_VER}
+        MYSQL_PORT: ${MYSQL_PORT}
+        TIMEZONE: ${TIMEZONE}
+    x-bake:
+      cache-from:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/mysql:cache
+      cache-to:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/mysql:cache,mode=max
+    image: localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/mysql:${TAG}-${ARCH}
+    container_name: mysql
+    env_file:
+      - ${ENV_FILE}
+    ports:
+      - ${MYSQL_PORT}:${MYSQL_PORT}
+    volumes:
+      - mysql-data:${MYSQL_PVC}
+    command: --datadir=${MYSQL_PVC}
+    networks:
+      - docker-network
+    # extra_hosts:
+    #   - host.k3d.internal:host-gateway
+    restart: unless-stopped
+
+  # 🧠 MySQL Exporter (mysql metrics)
+  mysql-exporter:
+    profiles: [ "infra" ]
+    build:
+      context: .
+      dockerfile: Dockerfile.mysql-exporter
+      args:
+        MYSQL_EXPORTER_VER: ${MYSQL_EXPORTER_VER}
+    x-bake:
+      cache-from:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/mysql-exporter:cache
+      cache-to:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/mysql-exporter:cache,mode=max
+    image: localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/mysql-exporter:${TAG}-${ARCH}
+    container_name: mysql-exporter
+    env_file:
+      - ${ENV_FILE}
+    ports:
+      - ${MYSQL_EXPORTER_PORT}:${MYSQL_EXPORTER_PORT}
+    networks:
+      - docker-network
+    depends_on:
+      - mysql
+    restart: always
+
+  # 🗄️ Node Exporter (host-level metrics)
+  node-exporter:
+    profiles: [ "infra" ]
+    build:
+      context: .
+      dockerfile: Dockerfile.node-exporter
+      args:
+        NODE_EXPORTER_HOST: ${NODE_EXPORTER_HOST}
+        NODE_EXPORTER_PORT: ${NODE_EXPORTER_PORT}
+    x-bake:
+      cache-from:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/node-exporter:cache
+      cache-to:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/node-exporter:cache,mode=max
+    image: localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/node-exporter:${TAG}-${ARCH}
+    container_name: node-exporter
+    env_file:
+      - ${ENV_FILE}
+    ports:
+      - ${NODE_EXPORTER_PORT}:${NODE_EXPORTER_PORT}
+    pid: host
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--collector.filesystem.ignored-mount-points="^/(sys|proc|dev|host|etc)($$|/)"'
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    networks:
+      - docker-network
+    restart: always
+
+  # ============================================================
+  # ☸️  Kubernetes Images (Build Only)
+  # ============================================================
+  # 📜 MKCert CA Server
+  ca-server:
+    profiles: [ "cert-store" ]
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM nginx:alpine
+    x-bake:
+      cache-from:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/ca-server:cache
+      cache-to:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/ca-server:cache,mode=max
+    image: localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/ca-server:${TAG}-${ARCH}
+
+  # 🧩 Container Registry Page
+  registry:
+    profiles: [ "registry-page" ]
+    build:
+      context: .
+      dockerfile: Dockerfile.registry
+      args:
+        CONTAINER_REGISTRY_NAME: ${CONTAINER_REGISTRY_NAME}
+        CONTAINER_REGISTRY_PORT: ${CONTAINER_REGISTRY_PORT}
+        REGISTRY_TITLE: ${REGISTRY_TITLE}
+        REGISTRY_SINGLE: ${REGISTRY_SINGLE}
+        REGISTRY_ALLOW_DELETE: ${REGISTRY_ALLOW_DELETE}
+        REGISTRY_SHOW_TAGS: ${REGISTRY_SHOW_TAGS}
+        REGISTRY_SHOW_DIGEST: ${REGISTRY_SHOW_DIGEST}
+        REGISTRY_MAIN_TXT_COLOR: ${REGISTRY_MAIN_TXT_COLOR}
+        REGISTRY_PORT: ${REGISTRY_PORT}
+    x-bake:
+      cache-from:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/registry:cache
+      cache-to:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/registry:cache,mode=max
+    image: localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/registry:${TAG}-${ARCH}
+
+  # 📈 Prometheus (metrics scraper)
+  prometheus:
+    profiles: [ "metrics" ]
+    build:
+      context: .
+      dockerfile_inline: |
+        ARG PROMETHEUS_VER
+        FROM prom/prometheus:${PROMETHEUS_VER}
+        ARG PROMETHEUS_VER
+        ENV PROMETHEUS_VER=${PROMETHEUS_VER}
+      args:
+        PROMETHEUS_VER: ${PROMETHEUS_VER}
+    x-bake:
+      cache-from:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/prometheus:cache
+      cache-to:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/prometheus:cache,mode=max
+    image: localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/prometheus:${TAG}-${ARCH}
+
+  # 🌀 Grafana (dashboard)
+  grafana:
+    profiles: [ "monitoring" ]
+    build:
+      context: .
+      dockerfile_inline: |
+        ARG GRAFANA_VER
+        FROM grafana/grafana:${GRAFANA_VER}
+        ARG GRAFANA_VER
+        ENV GRAFANA_VER=${GRAFANA_VER}
+      args:
+        GRAFANA_VER: ${GRAFANA_VER}
+    x-bake:
+      cache-from:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/grafana:cache
+      cache-to:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/grafana:cache,mode=max
+    image: localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/grafana:${TAG}-${ARCH}
+
+  # 🐮 Rancher (k8s|cattle)
+  rancher:
+    profiles: [ "monitoring" ]
+    build:
+      context: .
+      dockerfile_inline: |
+        ARG RANCHER_VER
+        FROM rancher/rancher:${RANCHER_VER}
+        ARG RANCHER_VER
+        ENV RANCHER_VER=${RANCHER_VER}
+      args:
+        RANCHER_VER: ${RANCHER_VER}
+    x-bake:
+      cache-from:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/rancher:cache
+      cache-to:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/rancher:cache,mode=max
+    image: localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/rancher:${TAG}-${ARCH}
+    
+  # 🪣 Minio (s3 bucket)
+  minio:
+    profiles: [ "storage" ]
+    build:
+      context: .
+      dockerfile_inline: |
+        ARG MINIO_VER
+        FROM minio/minio:${MINIO_VER}
+        ARG MINIO_VER
+        ENV MINIO_VER=${MINIO_VER}
+      args:
+        MINIO_VER: ${MINIO_VER}
+    x-bake:
+      cache-from:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/minio:cache
+      cache-to:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/minio:cache,mode=max
+    image: localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/minio:${TAG}-${ARCH}
+
+  # 🐙 Argo CD (gitops)
+  argo-cd:
+    profiles: [ "gitops" ]
+    build:
+      context: .
+      dockerfile_inline: |
+        ARG ARGOCD_VER
+        FROM quay.io/argoproj/argocd:${ARGOCD_VER}
+        ARG ARGOCD_VER
+        ENV ARGOCD_VER=${ARGOCD_VER}
+      args:
+        ARGOCD_VER: ${ARGOCD_VER}
+    x-bake:
+      cache-from:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/argo-cd:cache
+      cache-to:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/argo-cd:cache,mode=max
+    image: localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/argo-cd:${TAG}-${ARCH}
+    
+  # 🔍 ElasticSearch (logstack)
+  elasticsearch:
+    profiles: [ "logging" ]
+    build:
+      context: .
+      dockerfile_inline: |
+        ARG ELASTICSEARCH_VER
+        FROM elasticsearch:${ELASTICSEARCH_VER}
+        ARG ELASTICSEARCH_VER
+        ENV ELASTICSEARCH_VER=${ELASTICSEARCH_VER}
+      args:
+        ELASTICSEARCH_VER: ${ELASTICSEARCH_VER}
+    x-bake:
+      cache-from:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/elasticsearch:cache
+      cache-to:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/elasticsearch:cache,mode=max
+    image: localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/elasticsearch:${TAG}-${ARCH}
+
+  # 🕊️ Fluent-Bit (logstack)
+  fluent-bit:
+    profiles: [ "logging" ]
+    build:
+      context: .
+      dockerfile_inline: |
+        ARG FLUENTBIT_VER
+        FROM fluent/fluent-bit:${FLUENTBIT_VER}
+        ARG FLUENTBIT_VER
+        ENV FLUENTBIT_VER=${FLUENTBIT_VER}
+      args:
+        FLUENTBIT_VER: ${FLUENTBIT_VER}
+    x-bake:
+      cache-from:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/fluent-bit:cache
+      cache-to:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/fluent-bit:cache,mode=max
+    image: localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/fluent-bit:${TAG}-${ARCH}
+
+  # 📊 Kibana (logstack)
+  kibana:
+    profiles: [ "logging" ]
+    build:
+      context: .
+      dockerfile_inline: |
+        ARG KIBANA_VER
+        FROM kibana:${KIBANA_VER}
+        ARG KIBANA_VER
+        ENV KIBANA_VER=${KIBANA_VER}
+      args:
+        KIBANA_VER: ${KIBANA_VER}
+    x-bake:
+      cache-from:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/kibana:cache
+      cache-to:
+        - type=registry,ref=localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/kibana:cache,mode=max
+    image: localhost:${CONTAINER_REGISTRY_LOCAL_PORT}/kibana:${TAG}-${ARCH}
+
+
+networks:
+  docker-network:
+    driver: bridge
+    
+volumes:
+  registry-data:
+  mysql-data:
+  

@@ -1,0 +1,11 @@
+---
+# Source: picto-infra/templates/middleware-redirect.yaml
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirect
+  namespace: picto-infra
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true

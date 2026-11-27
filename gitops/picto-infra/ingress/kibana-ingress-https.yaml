@@ -1,0 +1,39 @@
+---
+# Source: picto-infra/templates/ingress-kibana.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: "kibana-ingress-https"
+  namespace: picto-infra
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: picto-infra-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - "kibana.172.16.0.2.nip.io"
+        - "kibana.picto-dev.site"
+      secretName: picto-dev-tls
+  rules:
+    - host: "kibana.172.16.0.2.nip.io"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kibana
+                port:
+                  number: 5601
+    - host: "kibana.picto-dev.site"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kibana
+                port:
+                  number: 5601

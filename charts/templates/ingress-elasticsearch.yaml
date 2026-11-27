@@ -1,0 +1,78 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ printf "%s-ingress-http" .Values.elasticsearch.container_name | quote }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: |
+      {{ .Release.Namespace }}-redirect@kubernetescrd,
+      {{ .Release.Namespace }}-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    {{- if .Values.global.use_nipio }}
+    - host: {{ printf "%s.%s.nip.io" .Values.elasticsearch.container_name .Values.global.host_ip | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ printf "%s-master" .Values.elasticsearch.container_name }}
+                port:
+                  number: {{ .Values.elasticsearch.port }}
+    {{- end }}
+    - host: {{ printf "%s.%s" .Values.elasticsearch.container_name .Values.global.domain | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ printf "%s-master" .Values.elasticsearch.container_name }}
+                port:
+                  number: {{ .Values.elasticsearch.port }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ printf "%s-ingress-https" .Values.elasticsearch.container_name | quote }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure 
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: {{ .Release.Namespace }}-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        {{- if .Values.global.use_nipio }}
+        - {{ printf "%s.%s.nip.io" .Values.elasticsearch.container_name .Values.global.host_ip | quote }}
+        {{- end }}
+        - {{ printf "%s.%s" .Values.elasticsearch.container_name .Values.global.domain | quote }}
+      secretName: {{ .Values.secret.tls.name }}
+  rules:
+    {{- if .Values.global.use_nipio }}
+    - host: {{ printf "%s.%s.nip.io" .Values.elasticsearch.container_name .Values.global.host_ip | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ printf "%s-master" .Values.elasticsearch.container_name }}
+                port:
+                  number: {{ .Values.elasticsearch.port }}
+    {{- end }}
+    - host: {{ printf "%s.%s" .Values.elasticsearch.container_name .Values.global.domain | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ printf "%s-master" .Values.elasticsearch.container_name }}
+                port:
+                  number: {{ .Values.elasticsearch.port }}
+                  

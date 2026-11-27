@@ -1,0 +1,60 @@
+---
+# Source: picto-infra/templates/deployment-registry.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: "registry-deployment"
+  namespace: picto-infra
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: "registry"
+  template:
+    metadata:
+      labels:
+        app:  "registry"
+    spec:
+      imagePullSecrets:
+        - name: "registry-auth"
+      containers:
+        - name:  registry
+          image: localhost:5001/registry:dev-amd64
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+          envFrom:
+            - secretRef:
+                name: "picto-infra-secret"
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            timeoutSeconds: 2
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 30
+            timeoutSeconds: 3
+            periodSeconds: 10
+            failureThreshold: 3
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: "registry"
+                topologyKey: kubernetes.io/hostname

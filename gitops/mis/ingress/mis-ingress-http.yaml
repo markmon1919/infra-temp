@@ -1,0 +1,49 @@
+---
+# Source: mis/templates/deployment-mis.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: "mis-ingress-http"
+  namespace: mis
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: |
+      mis-redirect@kubernetescrd,
+      mis-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: "mis.172.16.0.2.nip.io"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mis
+                port:
+                  number: 80
+          - path: /app
+            pathType: Prefix
+            backend:
+              service:
+                name: mis
+                port:
+                  number: 5000
+    - host: "mis.picto-dev.site"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mis
+                port:
+                  number: 80
+          - path: /app
+            pathType: Prefix
+            backend:
+              service:
+                name: mis
+                port:
+                  number: 5000

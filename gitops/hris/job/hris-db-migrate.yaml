@@ -1,0 +1,60 @@
+---
+# Source: hris/templates/job-db_migrate.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: "hris-db-migrate"
+  namespace: hris
+  annotations:
+    helm.sh/hook: post-install, post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation, hook-succeeded
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 300
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: hris-db-migrate
+          image: localhost:5001/hris:dev-amd64
+          imagePullPolicy: IfNotPresent
+          workingDir: /var/www/public_html
+          command: [ "bash", "-c" ]
+          args:
+            - |
+              set -e
+
+              echo "Waiting for MySQL..."
+              for i in $(seq 1 60); do
+                php -r "
+                  try {
+                    new PDO(
+                      'mysql:host=' . getenv('DB_HOST') . ';port=' . getenv('DB_PORT') . ';dbname=' . getenv('DB_DATABASE'),
+                      getenv('DB_USERNAME'),
+                      getenv('DB_PASSWORD')
+                    );
+                    exit(0);
+                  } catch (Exception \$e) {
+                    exit(1);
+                  }
+                " && break
+                sleep 2
+              done || { echo 'MySQL not ready'; exit 1; }
+
+              echo "Running migrations..."
+              php artisan migrate --seed || true
+              php artisan app:change_user_image_file_name || true
+              php artisan app:convert_user_email_to_std_email || true
+              php artisan app:convert_uuid_to_id || true
+              php artisan app:assign_role_to_existing_employee || true
+              php artisan app:convert_leave_uuid_to_id || true
+          envFrom:
+            - secretRef:
+                name: hris-secret
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi

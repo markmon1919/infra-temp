@@ -1,0 +1,43 @@
+---
+# Source: edtr/templates/cronjob-sync.yaml
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: "edtr-sync-worker"
+  namespace: edtr
+spec:
+  schedule: "*/1 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  startingDeadlineSeconds: 120
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      template:
+        spec:
+          imagePullSecrets:
+            - name: "registry-auth"
+          restartPolicy: OnFailure
+          containers:
+            - name: edtr-sync
+              image: localhost:5001/edtr-sync:dev-amd64
+              imagePullPolicy: Always
+              envFrom:
+                - secretRef:
+                    name: "edtr-secret"
+            #   env:
+            #     # Optional chunking + retries
+            #     - name: CHUNK_SIZE
+            #       value: "200"
+            #     - name: FAST_POLL
+            #       value: "1"
+            #     - name: SLOW_POLL
+            #       value: "5"
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 128Mi
+                limits:
+                  cpu: 500m
+                  memory: 512Mi

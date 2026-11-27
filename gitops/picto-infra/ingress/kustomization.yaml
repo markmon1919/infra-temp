@@ -1,0 +1,24 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - argo-cd-ingress-http.yaml
+  - argo-cd-ingress-https.yaml
+  - ca-server-ingress-http.yaml
+  - ca-server-ingress-https.yaml
+  - elasticsearch-ingress-http.yaml
+  - elasticsearch-ingress-https.yaml
+  - fluent-bit-ingress-http.yaml
+  - fluent-bit-ingress-https.yaml
+  - grafana-ingress-http.yaml
+  - grafana-ingress-https.yaml
+  - kibana-ingress-http.yaml
+  - kibana-ingress-https.yaml
+  - minio-api-ingress.yaml
+  - minio-console-ingress-http.yaml
+  - minio-console-ingress-https.yaml
+  - prometheus-ingress-http.yaml
+  - prometheus-ingress-https.yaml
+  - rancher-ingress-http.yaml
+  - rancher-ingress-https.yaml
+  - registry-ingress-http.yaml
+  - registry-ingress-https.yaml

@@ -1,0 +1,39 @@
+---
+# Source: hris/templates/deployment-hris.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: "hris-ingress-https"
+  namespace: hris
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: hris-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - "hris.172.16.0.2.nip.io"
+        - "hris.picto-dev.site"
+      secretName: picto-dev-tls
+  rules:
+    - host: "hris.172.16.0.2.nip.io"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: hris
+                port:
+                  number: 80
+    - host: "hris.picto-dev.site"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: hris
+                port:
+                  number: 80

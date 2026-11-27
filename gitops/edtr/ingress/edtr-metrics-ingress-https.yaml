@@ -1,0 +1,41 @@
+---
+# Source: edtr/templates/deployment-metrics.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: "edtr-metrics-ingress-https"
+  namespace: edtr
+  labels:
+    app: edtr-metrics
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web, websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: edtr-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - "edtr-metrics.172.16.0.2.nip.io"
+        - "edtr-metrics.picto-dev.site"
+      secretName: picto-dev-tls
+  rules:
+    - host: "edtr-metrics.172.16.0.2.nip.io"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: edtr-metrics
+                port:
+                  number: 80
+    - host: "edtr-metrics.picto-dev.site"
+      http:
+        paths:
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: edtr-metrics
+              port:
+                number: 80

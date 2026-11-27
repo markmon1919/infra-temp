@@ -1,0 +1,39 @@
+---
+# Source: dcms/templates/deployment-dcms.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: "dcms-ingress-https"
+  namespace: dcms
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: dcms-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - "dcms.172.16.0.2.nip.io"
+        - "dcms.picto-dev.site"
+      secretName: picto-dev-tls
+  rules:
+    - host: "dcms.172.16.0.2.nip.io"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dcms
+                port:
+                  number: 80
+    - host: "dcms.picto-dev.site"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dcms
+                port:
+                  number: 80

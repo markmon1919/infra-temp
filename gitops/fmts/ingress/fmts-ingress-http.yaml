@@ -1,0 +1,35 @@
+---
+# Source: fmts/templates/deployment-fmts.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: "fmts-ingress-http"
+  namespace: fmts
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: |
+      fmts-redirect@kubernetescrd,
+      fmts-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: "fmts.172.16.0.2.nip.io"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: fmts
+                port:
+                  number: 80
+    - host: "fmts.picto-dev.site"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: fmts
+                port:
+                  number: 80

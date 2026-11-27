@@ -1,0 +1,12 @@
+---
+# Source: hris/templates/deployment-hris.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: "hris-pdb"
+  namespace: hris
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: "hris"

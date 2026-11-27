@@ -1,0 +1,200 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ printf "%s-deployment" .Values.registry.container_name | quote }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: {{ .Values.registry.replica_count }}
+  selector:
+    matchLabels:
+      app: {{ .Values.registry.container_name | quote }}
+  template:
+    metadata:
+      labels:
+        app:  {{ .Values.registry.container_name | quote }}
+    spec:
+      {{- if .Values.global.auth.registry_enabled }}
+      imagePullSecrets:
+        - name: {{ .Values.global.auth.registry_secret | quote }}
+      {{- end }}
+      containers:
+        - name:  {{ .Values.registry.container_name }}
+          image: {{ .Values.registry.image.repository }}:{{ .Values.registry.image.tag }}
+          imagePullPolicy: {{ .Values.registry.image.pull_policy }}
+          ports:
+            - containerPort: 80
+          envFrom:
+            - secretRef:
+                name: {{ printf "%s-secret" .Release.Namespace | quote }}
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            timeoutSeconds: 2
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 30
+            timeoutSeconds: 3
+            periodSeconds: 10
+            failureThreshold: 3
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: {{ .Values.registry.container_name | quote }}
+                topologyKey: kubernetes.io/hostname
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.registry.container_name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: {{ .Values.registry.container_name }}
+  ports:
+    - port: 80
+      targetPort: 80
+  type: ClusterIP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ printf "%s-ingress-http" .Values.registry.container_name | quote }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: |
+      {{ .Release.Namespace }}-redirect@kubernetescrd,
+      {{ .Release.Namespace }}-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    {{- if .Values.global.use_nipio }}
+    - host: {{ printf "%s.%s.nip.io" .Values.registry.container_name .Values.global.host_ip | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Values.registry.container_name }}
+                port:
+                  number: 80
+    {{- end }}
+    - host: {{ printf "%s.%s" .Values.registry.container_name .Values.global.domain | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Values.registry.container_name }}
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ printf "%s-ingress-https" .Values.registry.container_name | quote }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure 
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: {{ .Release.Namespace }}-cors@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        {{- if .Values.global.use_nipio }}
+        - {{ printf "%s.%s.nip.io" .Values.registry.container_name .Values.global.host_ip | quote }}
+        {{- end }}
+        - {{ printf "%s.%s" .Values.registry.container_name .Values.global.domain | quote }}
+      secretName: {{ .Values.secret.tls.name }}
+  rules:
+    {{- if .Values.global.use_nipio }}
+    - host: {{ printf "%s.%s.nip.io" .Values.registry.container_name .Values.global.host_ip | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Values.registry.container_name }}
+                port:
+                  number: 80
+    {{- end }}
+    - host: {{ printf "%s.%s" .Values.registry.container_name .Values.global.domain | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Values.registry.container_name }}
+                port:
+                  number: 80
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ printf "%s-hpa" .Values.registry.container_name | quote }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ printf "%s-deployment" .Values.registry.container_name | quote }}
+  minReplicas: {{ .Values.registry.replica_count }}
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+
+        - type: Pods
+          value: 4
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Percent
+          value: 50
+          periodSeconds: 60
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ printf "%s-pdb" .Values.registry.container_name | quote }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: {{ .Values.registry.container_name | quote }}
+      

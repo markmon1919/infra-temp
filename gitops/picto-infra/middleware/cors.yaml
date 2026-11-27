@@ -1,0 +1,40 @@
+---
+# Source: picto-infra/templates/middleware-cors.yaml
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: cors
+  namespace: picto-infra
+spec:
+  headers:
+    accessControlAllowOriginList:
+      - "https://s3.172.16.0.2.nip.io"
+      - "https://ca-server.172.16.0.2.nip.io"
+      - "https://registry.172.16.0.2.nip.io"
+      - "https://prometheus.172.16.0.2.nip.io"
+      - "https://grafana.172.16.0.2.nip.io"
+      - "https://rancher.172.16.0.2.nip.io"
+      - "https://argo-cd.172.16.0.2.nip.io"
+      - "https://elasticsearch.172.16.0.2.nip.io"
+      - "https://fluent-bit.172.16.0.2.nip.io"
+      - "https://kibana.172.16.0.2.nip.io"
+      - "https://s3.picto-dev.site"
+      - "https://ca-server.picto-dev.site"
+      - "https://registry.picto-dev.site"
+      - "https://prometheus.picto-dev.site"
+      - "https://grafana.picto-dev.site"
+      - "https://rancher.picto-dev.site"
+      - "https://argo-cd.picto-dev.site"
+      - "https://elasticsearch.picto-dev.site"
+      - "https://fluent-bit.172.16.0.2"
+      - "https://kibana.picto-dev.site"
+    accessControlAllowMethods:
+      - GET
+      - POST
+      - PUT
+      - PATCH
+      - DELETE
+      - OPTIONS
+    accessControlAllowHeaders:
+      - "*"
+    accessControlAllowCredentials: true

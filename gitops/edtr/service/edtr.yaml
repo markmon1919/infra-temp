@@ -1,0 +1,14 @@
+---
+# Source: edtr/templates/deployment-edtr.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: "edtr"
+  namespace: edtr
+spec:
+  selector:
+    app: edtr
+  ports:
+    - port: 80
+      targetPort: 80
+  type: ClusterIP

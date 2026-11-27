@@ -1,0 +1,13 @@
+---
+# Source: picto-infra/templates/deployment-prometheus.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name:  prometheus
+  namespace: picto-infra
+spec:
+  selector:
+    app:  prometheus
+  ports:
+    - port: 80
+      targetPort: 9090

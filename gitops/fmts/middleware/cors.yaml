@@ -1,0 +1,22 @@
+---
+# Source: fmts/templates/middleware-cors.yaml
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: cors
+  namespace: fmts
+spec:
+  headers:
+    accessControlAllowOriginList:
+      - "https://fmts.172.16.0.2.nip.io"
+      - "https://fmts.picto-dev.site"
+    accessControlAllowMethods:
+      - GET
+      - POST
+      - PUT
+      - PATCH
+      - DELETE
+      - OPTIONS
+    accessControlAllowHeaders:
+      - "*"
+    accessControlAllowCredentials: true

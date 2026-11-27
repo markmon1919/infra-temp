@@ -1,0 +1,43 @@
+# hadolint ignore=DL3029
+ARG MYSQL_VER
+# -------------------------------------------------------
+# 🐬 Base image
+# -------------------------------------------------------
+FROM mysql:${MYSQL_VER}
+
+# -------------------------------------------------------
+# 🌍 Environment defaults
+# -------------------------------------------------------
+# Persist environment inside container
+ARG MYSQL_VER
+ENV MYSQL_VER=${MYSQL_VER}
+
+ARG MYSQL_PORT
+ENV MYSQL_PORT=${MYSQL_PORT}
+
+ARG TIMEZONE
+ENV TIMEZONE=${TIMEZONE}
+
+# -------------------------------------------------------
+# 🕒 Install timezone data and configure
+# -------------------------------------------------------
+RUN microdnf install -y tzdata \
+    && ln -snf /usr/share/zoneinfo/${TIMEZONE} /etc/localtime \
+    && echo "${TIMEZONE}" > /etc/timezone \
+    && microdnf clean all
+
+RUN echo "[mysqld]\ndefault-time-zone='${TIMEZONE}'" > /etc/mysql/conf.d/timezone.cnf
+
+# -------------------------------------------------------
+# 📦 Copy optional SQL initialization scripts
+# -------------------------------------------------------
+# COPY ./mysql/init.sql /docker-entrypoint-initdb.d/init.sql
+# COPY ./mysql/init.d/ /docker-entrypoint-initdb.d/
+COPY --chown=mysql:mysql --chmod=755 ./mysql/init-user.sh /docker-entrypoint-initdb.d/
+
+# -------------------------------------------------------
+# 🚀 Expose and launch MySQL
+# -------------------------------------------------------
+EXPOSE ${MYSQL_PORT}
+
+CMD [ "mysqld" ]

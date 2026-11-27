@@ -1,0 +1,14 @@
+---
+# Source: picto-infra/templates/deployment-ca-server.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ca-server-data
+  namespace: picto-infra
+spec:
+  storageClassName: local-path
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 100Mi

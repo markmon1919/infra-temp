@@ -1,0 +1,11 @@
+---
+# Source: fmts/templates/middleware-redirect.yaml
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirect
+  namespace: fmts
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true

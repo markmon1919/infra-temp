@@ -1,0 +1,12 @@
+---
+# Source: picto-infra/templates/deployment-grafana.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: "grafana-pdb"
+  namespace: picto-infra
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: "grafana"
